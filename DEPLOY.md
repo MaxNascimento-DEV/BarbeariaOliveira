@@ -92,6 +92,18 @@ Registre no **registro.br** (ex.: `barbeariaoliveira.com.br`) e:
 - Vercel → Project → **Settings → Domains** → adicione o domínio e siga as instruções de DNS.
 - Atualize no Railway `CORS_ORIGENS` e `PAINEL_URL` para o domínio novo.
 
+## Regras de agendamento
+
+Padrão: horários **de hora em hora**, mínimo de **30 min** de antecedência, até **7 dias** à frente.
+Para mudar sem mexer no código, crie no Railway (API → Variables):
+
+```
+BARBEARIA_INTERVALO=60m            # 30m = de meia em meia hora
+BARBEARIA_ANTECEDENCIA_MINIMA=30m  # 1h, 2h...
+BARBEARIA_DIAS_MAXIMOS=7
+```
+O site lê essas regras da API (`/api/public/configuracao`), então não precisa redeploy na Vercel.
+
 ## Atualizações
 
 Cada `git push` na branch `main` faz o deploy automático nos dois lados.

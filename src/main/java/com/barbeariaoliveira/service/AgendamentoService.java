@@ -343,9 +343,14 @@ public class AgendamentoService {
             return Optional.of("Agendamentos precisam de pelo menos "
                     + barbeariaProperties.antecedenciaMinima().toMinutes() + " minutos de antecedência.");
         }
-        if (inicio.isAfter(agora.plus(Duration.ofDays(barbeariaProperties.diasMaximosAntecedencia())))) {
-            return Optional.of("Agendamentos podem ser feitos com até "
-                    + barbeariaProperties.diasMaximosAntecedencia() + " dias de antecedência.");
+        // Limite por DIA do calendário, contando hoje: com 7 dias, sábado vai até a sexta seguinte
+        // (é exatamente o que o site mostra no calendário)
+        ZoneId fuso = barbeariaProperties.fusoHorario();
+        int dias = barbeariaProperties.diasMaximosAntecedencia();
+        LocalDate ultimoDia = LocalDate.ofInstant(agora, fuso).plusDays(dias - 1L);
+        if (LocalDate.ofInstant(inicio, fuso).isAfter(ultimoDia)) {
+            return Optional.of("Agendamentos podem ser feitos para os próximos " + dias + " dias (até "
+                    + String.format("%02d/%02d", ultimoDia.getDayOfMonth(), ultimoDia.getMonthValue()) + ").");
         }
         return Optional.empty();
     }

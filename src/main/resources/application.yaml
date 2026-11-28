@@ -31,10 +31,11 @@ barbearia:
   nome: Barbearia Oliveira
   whatsapp: ${BARBEARIA_WHATSAPP:}
   fuso-horario: America/Recife
-  antecedencia-minima: 60m
-  dias-maximos-antecedencia: 30
+  # Regras de agendamento (dá para mudar pelo Railway, sem mexer no código)
+  antecedencia-minima: ${BARBEARIA_ANTECEDENCIA_MINIMA:30m}     # mínimo antes do horário
+  dias-maximos-antecedencia: ${BARBEARIA_DIAS_MAXIMOS:7}        # até quantos dias à frente
   prazo-confirmacao: 20m
-  intervalo-horarios: 30m
+  intervalo-horarios: ${BARBEARIA_INTERVALO:60m}                # de hora em hora
 
 cors:
   # Separe várias origens por vírgula. Ex.: CORS_ORIGENS=http://localhost:5173,https://barbeariaoliveira.com.br
