@@ -20,6 +20,7 @@ import com.barbeariaoliveira.exception.RecursoNaoEncontradoException;
 import com.barbeariaoliveira.exception.RegraNegocioException;
 import com.barbeariaoliveira.mapper.AgendamentoMapper;
 import com.barbeariaoliveira.notificacao.AvisoAgendamento;
+import com.barbeariaoliveira.notificacao.CalendarioIcs;
 import com.barbeariaoliveira.repository.AgendamentoRepository;
 import com.barbeariaoliveira.repository.BarbeiroRepository;
 import com.barbeariaoliveira.repository.HorarioTrabalhoRepository;
@@ -223,6 +224,20 @@ public class AgendamentoService {
         for (Agendamento agendamento : paraConcluir) {
             mudarStatus(agendamento, StatusAgendamento.CONCLUIDO);
         }
+    }
+
+    /** Arquivo .ics do agendamento (botão "Adicionar à minha agenda"). */
+    @Transactional(readOnly = true)
+    public String gerarCalendario(Long id, String codigo, CalendarioIcs calendarioIcs) {
+        // Código errado ou agendamento cancelado: responde "não encontrado" (não revela se existe)
+        if (!calendarioIcs.codigoValido(id, codigo)) {
+            throw new RecursoNaoEncontradoException("Agendamento não encontrado.");
+        }
+        Agendamento agendamento = buscarEntidadePorId(id);
+        if (agendamento.getStatus() == StatusAgendamento.CANCELADO) {
+            throw new RecursoNaoEncontradoException("Agendamento não encontrado.");
+        }
+        return calendarioIcs.gerar(agendamento);
     }
 
     @Transactional(readOnly = true)

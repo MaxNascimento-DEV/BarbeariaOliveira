@@ -104,6 +104,28 @@ BARBEARIA_DIAS_MAXIMOS=7
 ```
 O site lê essas regras da API (`/api/public/configuracao`), então não precisa redeploy na Vercel.
 
+## Lembretes por notificação do site (Web Push)
+
+O cliente toca em **"Ativar lembretes"** na tela final do agendamento e recebe avisos
+1 dia antes e 2 horas antes (Chrome do Android e computador; no iPhone só com o site na Tela de Início).
+
+1. No seu PC, gere o par de chaves **uma vez** (na pasta do front):
+   ```
+   npx web-push generate-vapid-keys
+   ```
+2. No Railway (API → Variables):
+   ```
+   PUSH_HABILITADO=true
+   PUSH_CHAVE_PUBLICA=<Public Key>
+   PUSH_CHAVE_PRIVADA=<Private Key>   # segredo: não vai para o GitHub nem para o chat
+   PUSH_ASSUNTO=mailto:seu-email@exemplo.com
+   ```
+3. Não troque as chaves depois: quem já ativou os lembretes deixaria de receber.
+
+Notificação exige **HTTPS** (a Vercel já tem). Rodando pelo IP da rede (http://192.168...),
+o Chrome do celular só aceita ativando a flag de teste
+`chrome://flags/#unsafely-treat-insecure-origin-as-secure` com o endereço do site.
+
 ## Atualizações
 
 Cada `git push` na branch `main` faz o deploy automático nos dois lados.

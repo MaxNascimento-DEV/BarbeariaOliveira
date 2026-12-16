@@ -30,6 +30,7 @@ spring:
 barbearia:
   nome: Barbearia Oliveira
   whatsapp: ${BARBEARIA_WHATSAPP:}
+  endereco: ${BARBEARIA_ENDERECO:Rua Iguatu, 493, Recife - PE}   # vai no evento da agenda do cliente
   fuso-horario: America/Recife
   # Regras de agendamento (dá para mudar pelo Railway, sem mexer no código)
   antecedencia-minima: ${BARBEARIA_ANTECEDENCIA_MINIMA:30m}     # mínimo antes do horário
@@ -49,6 +50,13 @@ telegram:
   chat-ids-admin: ${TELEGRAM_CHAT_IDS:}
   # Link do painel nas mensagens (só endereço público; localhost o Telegram recusa)
   painel-url: ${PAINEL_URL:}
+
+push:
+  # Notificações do site (lembretes 24h e 2h antes). Chaves: npx web-push generate-vapid-keys
+  habilitado: ${PUSH_HABILITADO:false}
+  chave-publica: ${PUSH_CHAVE_PUBLICA:}
+  chave-privada: ${PUSH_CHAVE_PRIVADA:}
+  assunto: ${PUSH_ASSUNTO:mailto:contato@barbeariaoliveira.com}
 
 jwt:
   segredo: ${JWT_SECRET}

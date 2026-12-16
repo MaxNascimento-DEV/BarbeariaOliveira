@@ -10,6 +10,7 @@ public record BarbeariaProperties(
 
     String nome,
     String whatsapp,
+    String endereco,
     ZoneId fusoHorario,
     Duration antecedenciaMinima,
     int diasMaximosAntecedencia,

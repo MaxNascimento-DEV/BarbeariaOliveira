@@ -34,3 +34,4 @@ build/
 
 ### Segredos locais ###
 .env
+.push-local.cmd

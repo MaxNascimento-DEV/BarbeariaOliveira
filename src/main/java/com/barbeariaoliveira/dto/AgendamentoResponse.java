@@ -18,5 +18,7 @@ public record AgendamentoResponse(
     BigDecimal valorCobrado,
     StatusAgendamento status,
     String linkWhatsAppBarbearia,   // botão do cliente: "Enviar meu agendamento para a barbearia"
-    String linkWhatsAppCliente      // botão do painel admin: "Avisar cliente"
+    String linkWhatsAppCliente,     // botão do painel admin: "Avisar cliente"
+    String calendarioPath,          // botão do cliente: "Adicionar à minha agenda" (.ics)
+    String lembretePath             // botão do cliente: "Ativar lembretes" (notificação do site)
 ) {}

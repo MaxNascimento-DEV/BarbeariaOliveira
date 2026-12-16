@@ -6,6 +6,7 @@ import org.springframework.stereotype.Component;
 import com.barbeariaoliveira.config.BarbeariaProperties;
 import com.barbeariaoliveira.dto.AgendamentoResponse;
 import com.barbeariaoliveira.entity.Agendamento;
+import com.barbeariaoliveira.notificacao.CalendarioIcs;
 import com.barbeariaoliveira.notificacao.WhatsAppLinkBuilder;
 
 @Component
@@ -13,11 +14,14 @@ public class AgendamentoMapper {
 
     private final BarbeariaProperties barbeariaProperties;
     private final WhatsAppLinkBuilder whatsAppLinkBuilder;
+    private final CalendarioIcs calendarioIcs;
 
     public AgendamentoMapper(BarbeariaProperties barbeariaProperties,
-                             WhatsAppLinkBuilder whatsAppLinkBuilder) {
+                             WhatsAppLinkBuilder whatsAppLinkBuilder,
+                             CalendarioIcs calendarioIcs) {
         this.barbeariaProperties = barbeariaProperties;
         this.whatsAppLinkBuilder = whatsAppLinkBuilder;
+        this.calendarioIcs = calendarioIcs;
     }
 
     public AgendamentoResponse toResponse(Agendamento agendamento){
@@ -37,7 +41,9 @@ public class AgendamentoMapper {
                 agendamento.getValorCobrado(),
                 agendamento.getStatus(),
                 whatsAppLinkBuilder.linkParaBarbearia(agendamento, inicioLocal),
-                whatsAppLinkBuilder.linkParaCliente(agendamento, inicioLocal)
+                whatsAppLinkBuilder.linkParaCliente(agendamento, inicioLocal),
+                calendarioIcs.caminho(agendamento),
+                calendarioIcs.caminhoLembrete(agendamento)
         );
     }
 }

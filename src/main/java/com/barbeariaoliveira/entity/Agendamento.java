@@ -55,4 +55,13 @@ public class Agendamento {
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm; 
 
+    // Lembretes por notificação do site (Web Push) já enviados
+    @Builder.Default
+    @Column(name = "lembrete_24h_enviado", nullable = false)
+    private Boolean lembrete24hEnviado = false;
+
+    @Builder.Default
+    @Column(name = "lembrete_2h_enviado", nullable = false)
+    private Boolean lembrete2hEnviado = false;
+
 }

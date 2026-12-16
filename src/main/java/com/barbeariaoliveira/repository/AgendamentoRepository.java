@@ -36,6 +36,21 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
         """)
       List<Agendamento> buscarCriadosApos(@Param("aposId") Long aposId);
 
+      // Lembretes: agendamentos ativos começando até :limite que ainda têm lembrete pendente
+      @Query("""
+        SELECT a
+        FROM Agendamento a
+        JOIN FETCH a.servico
+        JOIN FETCH a.barbeiro
+        WHERE a.status IN :status
+          AND a.dataHoraInicio > :agora
+          AND a.dataHoraInicio <= :limite
+          AND (a.lembrete24hEnviado = false OR a.lembrete2hEnviado = false)
+        """)
+      List<Agendamento> buscarComLembretePendente(@Param("status") Collection<StatusAgendamento> status,
+                                                  @Param("agora") Instant agora,
+                                                  @Param("limite") Instant limite);
+
       @Query("SELECT COALESCE(MAX(a.id), 0) FROM Agendamento a")
       Long buscarUltimoId();
 
