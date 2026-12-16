@@ -29,13 +29,13 @@ import com.barbeariaoliveira.repository.PushInscricaoRepository;
 /**
  * Lembretes por notificação do site (Web Push):
  * - o cliente ativa na tela de sucesso do agendamento (inscreve o navegador);
- * - 24 horas e 2 horas antes de cada agendamento ativo daquele telefone, ele recebe um aviso.
+ * - 2 horas e 30 minutos antes de cada agendamento ativo daquele telefone, ele recebe um aviso.
  */
 @Service
 public class LembreteService {
 
-    private static final Duration ANTES_24H = Duration.ofHours(24);
     private static final Duration ANTES_2H = Duration.ofHours(2);
+    private static final Duration ANTES_30M = Duration.ofMinutes(30);
     private static final DateTimeFormatter HORA = DateTimeFormatter.ofPattern("HH:mm");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("EEEE, dd/MM", Locale.of("pt", "BR"));
 
@@ -87,7 +87,7 @@ public class LembreteService {
         inscricaoRepository.save(inscricao);
 
         enviar(inscricao, "Lembretes ativados ✅",
-                "Vamos te avisar 1 dia antes e 2 horas antes do seu horário na " + barbeariaProperties.nome() + ".");
+                "Vamos te avisar 2 horas antes e 30 minutos antes do seu horário na " + barbeariaProperties.nome() + ".");
     }
 
     /** Chamado a cada minuto pelo agendador. */
@@ -98,32 +98,32 @@ public class LembreteService {
         }
         Instant agora = Instant.now();
         List<Agendamento> pendentes = agendamentoRepository.buscarComLembretePendente(
-                EnumSet.of(StatusAgendamento.AGENDADO, StatusAgendamento.CONFIRMADO), agora, agora.plus(ANTES_24H));
+                EnumSet.of(StatusAgendamento.AGENDADO, StatusAgendamento.CONFIRMADO), agora, agora.plus(ANTES_2H));
 
         for (Agendamento a : pendentes) {
             Duration falta = Duration.between(agora, a.getDataHoraInicio());
             Duration antecedencia = Duration.between(a.getCriadoEm(), a.getDataHoraInicio());
 
-            if (!a.getLembrete24hEnviado() && falta.compareTo(ANTES_24H) <= 0) {
-                // Só faz sentido se foi agendado com mais de 24h (senão o cliente acabou de marcar)
-                if (antecedencia.compareTo(ANTES_24H) > 0 && falta.compareTo(ANTES_2H) > 0) {
-                    avisar(a, "Lembrete: " + quando(a) + " às " + hora(a));
-                }
-                a.setLembrete24hEnviado(true);
-            }
             if (!a.getLembrete2hEnviado() && falta.compareTo(ANTES_2H) <= 0) {
-                if (antecedencia.compareTo(ANTES_2H) > 0) {
-                    avisar(a, "Daqui a pouco, às " + hora(a) + " ⏰");
+                // Só faz sentido se foi agendado com mais de 2h (senão o cliente acabou de marcar)
+                if (antecedencia.compareTo(ANTES_2H) > 0 && falta.compareTo(ANTES_30M) > 0) {
+                    avisar(a, "O seu " + servico(a) + " é " + quando(a) + " às " + hora(a) + " ✂️",
+                            "Faltam 2 horas. Com " + barbeiro(a) + " · " + barbeariaProperties.nome());
                 }
                 a.setLembrete2hEnviado(true);
+            }
+            if (!a.getLembrete30mEnviado() && falta.compareTo(ANTES_30M) <= 0) {
+                if (antecedencia.compareTo(ANTES_30M) > 0) {
+                    avisar(a, "O seu " + servico(a) + " é daqui a 30 minutos ⏰",
+                            "Às " + hora(a) + " com " + barbeiro(a) + " · " + barbeariaProperties.nome());
+                }
+                a.setLembrete30mEnviado(true);
             }
             agendamentoRepository.save(a);
         }
     }
 
-    private void avisar(Agendamento a, String titulo) {
-        String texto = a.getServico().getNome() + " com " + a.getBarbeiro().getNome()
-                + " · " + barbeariaProperties.nome();
+    private void avisar(Agendamento a, String titulo, String texto) {
         for (PushInscricao inscricao : inscricaoRepository.findByTelefoneCliente(a.getTelefoneCliente())) {
             enviar(inscricao, titulo, texto);
         }
@@ -133,6 +133,14 @@ public class LembreteService {
         if (sender.enviar(inscricao, titulo, texto, "/") == WebPushSender.Resultado.EXPIRADO) {
             inscricaoRepository.delete(inscricao);
         }
+    }
+
+    private String servico(Agendamento a) {
+        return a.getServico().getNome();
+    }
+
+    private String barbeiro(Agendamento a) {
+        return a.getBarbeiro().getNome();
     }
 
     private String hora(Agendamento a) {

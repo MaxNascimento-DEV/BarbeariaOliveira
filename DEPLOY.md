@@ -107,7 +107,7 @@ O site lê essas regras da API (`/api/public/configuracao`), então não precisa
 ## Lembretes por notificação do site (Web Push)
 
 O cliente toca em **"Ativar lembretes"** na tela final do agendamento e recebe avisos
-1 dia antes e 2 horas antes (Chrome do Android e computador; no iPhone só com o site na Tela de Início).
+2 horas antes e 30 minutos antes (Chrome do Android e computador; no iPhone só com o site na Tela de Início).
 
 1. No seu PC, gere o par de chaves **uma vez** (na pasta do front):
    ```

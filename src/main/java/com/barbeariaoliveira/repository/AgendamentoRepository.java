@@ -45,7 +45,7 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
         WHERE a.status IN :status
           AND a.dataHoraInicio > :agora
           AND a.dataHoraInicio <= :limite
-          AND (a.lembrete24hEnviado = false OR a.lembrete2hEnviado = false)
+          AND (a.lembrete2hEnviado = false OR a.lembrete30mEnviado = false)
         """)
       List<Agendamento> buscarComLembretePendente(@Param("status") Collection<StatusAgendamento> status,
                                                   @Param("agora") Instant agora,

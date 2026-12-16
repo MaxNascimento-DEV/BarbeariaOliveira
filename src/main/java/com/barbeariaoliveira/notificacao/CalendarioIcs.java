@@ -19,7 +19,7 @@ import com.barbeariaoliveira.config.JwtProperties;
 import com.barbeariaoliveira.entity.Agendamento;
 
 /**
- * Arquivo de calendário (.ics) de um agendamento, com alertas 1 dia e 2 horas antes.
+ * Arquivo de calendário (.ics) de um agendamento, com alertas 2 horas e 30 minutos antes.
  *
  * O link leva um código (HMAC do ID) para ninguém conseguir baixar o .ics de outros
  * agendamentos só trocando o número na URL.
@@ -79,13 +79,13 @@ public class CalendarioIcs {
                 "LOCATION:" + texto(endereco),
                 "BEGIN:VALARM",
                 "ACTION:DISPLAY",
-                "DESCRIPTION:" + texto("Amanhã: " + titulo),
-                "TRIGGER:-P1D",
+                "DESCRIPTION:" + texto("O seu " + a.getServico().getNome() + " é daqui a 2 horas"),
+                "TRIGGER:-PT2H",
                 "END:VALARM",
                 "BEGIN:VALARM",
                 "ACTION:DISPLAY",
-                "DESCRIPTION:" + texto("Daqui a 2 horas: " + titulo),
-                "TRIGGER:-PT2H",
+                "DESCRIPTION:" + texto("O seu " + a.getServico().getNome() + " é daqui a 30 minutos"),
+                "TRIGGER:-PT30M",
                 "END:VALARM",
                 "END:VEVENT",
                 "END:VCALENDAR",

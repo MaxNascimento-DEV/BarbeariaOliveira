@@ -5,7 +5,7 @@ import org.springframework.stereotype.Component;
 
 import com.barbeariaoliveira.service.LembreteService;
 
-/** A cada minuto, envia os lembretes de 24h e 2h que estiverem pendentes. */
+/** A cada minuto, envia os lembretes de 2h e 30min que estiverem pendentes. */
 @Component
 public class LembreteScheduler {
 

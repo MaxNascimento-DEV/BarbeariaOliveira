@@ -52,7 +52,7 @@ telegram:
   painel-url: ${PAINEL_URL:}
 
 push:
-  # Notificações do site (lembretes 24h e 2h antes). Chaves: npx web-push generate-vapid-keys
+  # Notificações do site (lembretes 2h e 30min antes). Chaves: npx web-push generate-vapid-keys
   habilitado: ${PUSH_HABILITADO:false}
   chave-publica: ${PUSH_CHAVE_PUBLICA:}
   chave-privada: ${PUSH_CHAVE_PRIVADA:}
