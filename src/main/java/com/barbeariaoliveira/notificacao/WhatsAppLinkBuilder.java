@@ -65,8 +65,10 @@ public class WhatsAppLinkBuilder {
                     .formatted(nome, barbearia, detalhes, agendamento.getId());
             case CONFIRMADO -> "Olá, %s! Seu horário na %s está confirmado ✅\n\n%s\n\nTe esperamos!"
                     .formatted(nome, barbearia, detalhes);
-            case EM_ANDAMENTO, CONCLUIDO -> "Olá, %s! Obrigado pela visita à %s. Esperamos te ver em breve! 💈"
+            case EM_ANDAMENTO, PENDENTE, CONCLUIDO -> "Olá, %s! Obrigado pela visita à %s. Esperamos te ver em breve! 💈"
                     .formatted(nome, barbearia);
+            case NAO_COMPARECEU -> "Olá, %s! Sentimos sua falta no seu horário na %s.\n\n%s\n\nQuer remarcar? É só acessar nosso site."
+                    .formatted(nome, barbearia, detalhes);
             case CANCELADO -> "Olá, %s. Seu agendamento na %s foi cancelado:\n\n%s\n\nPara remarcar, é só acessar nosso site."
                     .formatted(nome, barbearia, detalhes);
         };

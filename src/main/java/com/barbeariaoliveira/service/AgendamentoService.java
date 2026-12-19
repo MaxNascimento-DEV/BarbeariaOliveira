@@ -25,6 +25,8 @@ import com.barbeariaoliveira.repository.AgendamentoRepository;
 import com.barbeariaoliveira.repository.BarbeiroRepository;
 import com.barbeariaoliveira.repository.HorarioTrabalhoRepository;
 import com.barbeariaoliveira.repository.ServicoRepository;
+import com.barbeariaoliveira.repository.UsuarioRepository;
+import com.barbeariaoliveira.security.UsuarioLogado;
 import com.barbeariaoliveira.util.TelefoneUtils;
 
 @Service
@@ -37,6 +39,7 @@ public class AgendamentoService {
     private final AgendamentoMapper agendamentoMapper;
     private final BarbeariaProperties barbeariaProperties;
     private final ApplicationEventPublisher eventos;
+    private final UsuarioRepository usuarioRepository;
 
     public AgendamentoService(AgendamentoRepository agendamentoRepository,
             ServicoRepository servicoRepository,
@@ -44,7 +47,8 @@ public class AgendamentoService {
             HorarioTrabalhoRepository horarioTrabalhoRepository,
             AgendamentoMapper agendamentoMapper,
             BarbeariaProperties barbeariaProperties,
-            ApplicationEventPublisher eventos) {
+            ApplicationEventPublisher eventos,
+            UsuarioRepository usuarioRepository) {
         this.agendamentoRepository = agendamentoRepository;
         this.servicoRepository = servicoRepository;
         this.barbeiroRepository = barbeiroRepository;
@@ -52,6 +56,7 @@ public class AgendamentoService {
         this.agendamentoMapper = agendamentoMapper;
         this.barbeariaProperties = barbeariaProperties;
         this.eventos = eventos;
+        this.usuarioRepository = usuarioRepository;
     }
 
     // ---------------- Ações públicas (chamadas pelos Controllers) ----------------
@@ -122,8 +127,7 @@ public class AgendamentoService {
     public AgendamentoResponse confirmar(Long id) {
         Agendamento agendamento = buscarEntidadePorId(id);
         mudarStatus(agendamento, StatusAgendamento.CONFIRMADO);
-        Agendamento salvo = agendamentoRepository.save(agendamento);
-        return agendamentoMapper.toResponse(salvo);
+        return comFaltas(agendamentoRepository.save(agendamento));
     }
 
     // ---- Painel do barbeiro: mesmas ações, só nos agendamentos dele ----
@@ -132,25 +136,21 @@ public class AgendamentoService {
     public AgendamentoResponse confirmarDoBarbeiro(Long id, Long barbeiroId) {
         Agendamento agendamento = buscarDoBarbeiro(id, barbeiroId);
         mudarStatus(agendamento, StatusAgendamento.CONFIRMADO);
-        return agendamentoMapper.toResponse(agendamentoRepository.save(agendamento));
+        return comFaltas(agendamentoRepository.save(agendamento));
     }
 
     @Transactional
     public AgendamentoResponse cancelarDoBarbeiro(Long id, Long barbeiroId) {
         Agendamento agendamento = buscarDoBarbeiro(id, barbeiroId);
         mudarStatus(agendamento, StatusAgendamento.CANCELADO);
-        return agendamentoMapper.toResponse(agendamentoRepository.save(agendamento));
+        return comFaltas(agendamentoRepository.save(agendamento));
     }
 
     @Transactional(readOnly = true)
     public List<AgendamentoResponse> listarPorDataDoBarbeiro(LocalDate data, Long barbeiroId) {
         ZoneId fuso = barbeariaProperties.fusoHorario();
-        List<AgendamentoResponse> respostas = new ArrayList<>();
-        for (Agendamento agendamento : agendamentoRepository.buscarPorPeriodoDoBarbeiro(
-                barbeiroId, data.atStartOfDay(fuso).toInstant(), data.plusDays(1).atStartOfDay(fuso).toInstant())) {
-            respostas.add(agendamentoMapper.toResponse(agendamento));
-        }
-        return respostas;
+        return comFaltas(agendamentoRepository.buscarPorPeriodoDoBarbeiro(
+                barbeiroId, data.atStartOfDay(fuso).toInstant(), data.plusDays(1).atStartOfDay(fuso).toInstant()));
     }
 
     @Transactional(readOnly = true)
@@ -180,8 +180,7 @@ public class AgendamentoService {
     public AgendamentoResponse cancelar(Long id) {
         Agendamento agendamento = buscarEntidadePorId(id);
         mudarStatus(agendamento, StatusAgendamento.CANCELADO);
-        Agendamento salvo = agendamentoRepository.save(agendamento);
-        return agendamentoMapper.toResponse(salvo);
+        return comFaltas(agendamentoRepository.save(agendamento));
     }
 
     @Transactional(readOnly = true)
@@ -190,13 +189,7 @@ public class AgendamentoService {
         Instant inicioDoDia = data.atStartOfDay(fuso).toInstant();
         Instant fimDoDia = data.plusDays(1).atStartOfDay(fuso).toInstant();
 
-        List<Agendamento> agendamentos = agendamentoRepository.buscarPorPeriodo(inicioDoDia, fimDoDia);
-
-        List<AgendamentoResponse> respostas = new ArrayList<>();
-        for (Agendamento agendamento : agendamentos) {
-            respostas.add(agendamentoMapper.toResponse(agendamento));
-        }
-        return respostas;
+        return comFaltas(agendamentoRepository.buscarPorPeriodo(inicioDoDia, fimDoDia));
     }
 
     @Transactional
@@ -218,12 +211,91 @@ public class AgendamentoService {
             mudarStatus(agendamento, StatusAgendamento.EM_ANDAMENTO);
         }
 
-        // 3. Concluir os em andamento cujo fim chegou
-        List<Agendamento> paraConcluir = agendamentoRepository.findByStatusAndDataHoraFimLessThanEqual(
+        // 3. Horário acabou: fica PENDENTE até o barbeiro marcar "Finalizar atendimento" ou "Não compareceu"
+        //    (não conclui mais sozinho: o selo do cartão fidelidade depende dessa marcação)
+        List<Agendamento> paraMarcar = agendamentoRepository.findByStatusAndDataHoraFimLessThanEqual(
                 StatusAgendamento.EM_ANDAMENTO, agora);
-        for (Agendamento agendamento : paraConcluir) {
-            mudarStatus(agendamento, StatusAgendamento.CONCLUIDO);
+        for (Agendamento agendamento : paraMarcar) {
+            mudarStatus(agendamento, StatusAgendamento.PENDENTE);
         }
+    }
+
+    // ---------------- Finalizar atendimento / Não compareceu ----------------
+
+    /**
+     * Marca o resultado do atendimento: CONCLUIDO ("Finalizar atendimento") ou NAO_COMPARECEU.
+     * Admin marca qualquer agendamento; barbeiro só os dele (somenteDoBarbeiro).
+     * Só depois que o horário começa.
+     */
+    @Transactional
+    public AgendamentoResponse marcarResultado(Long id, StatusAgendamento resultado,
+                                               UsuarioLogado logado, boolean somenteDoBarbeiro) {
+        if (!StatusAgendamento.MARCADOS.contains(resultado)) {
+            throw new IllegalArgumentException("Resultado inválido: " + resultado);
+        }
+        Agendamento agendamento = somenteDoBarbeiro
+                ? buscarDoBarbeiro(id, logado.barbeiroId())
+                : buscarEntidadePorId(id);
+
+        // Clique duplo ou duas abas: já está marcado assim, só devolve
+        if (agendamento.getStatus() == resultado) {
+            return comFaltas(agendamento);
+        }
+        if (!StatusAgendamento.MARCAVEIS.contains(agendamento.getStatus())) {
+            throw new RegraNegocioException(switch (agendamento.getStatus()) {
+                case CANCELADO -> "Este agendamento foi cancelado.";
+                case AGENDADO -> "Confirme o agendamento antes de marcar o atendimento.";
+                case CONCLUIDO, NAO_COMPARECEU -> "Este atendimento já foi marcado. Use \"Desfazer\" para corrigir.";
+                default -> "Não é possível marcar este agendamento.";
+            });
+        }
+
+        Instant agora = Instant.now();
+        if (agora.isBefore(agendamento.getDataHoraInicio())) {
+            throw new RegraNegocioException("Só dá para marcar depois que o horário começa (às "
+                    + horaLocal(agendamento.getDataHoraInicio()) + ").");
+        }
+
+        mudarStatus(agendamento, resultado);
+        agendamento.setMarcadoEm(agora);
+        agendamento.setMarcadoPor(usuarioRepository.getReferenceById(logado.id()));
+        return comFaltas(agendamentoRepository.save(agendamento));
+    }
+
+    /** Marcou errado? Volta para PENDENTE, só no mesmo dia do atendimento. */
+    @Transactional
+    public AgendamentoResponse desfazerMarcacao(Long id, UsuarioLogado logado, boolean somenteDoBarbeiro) {
+        Agendamento agendamento = somenteDoBarbeiro
+                ? buscarDoBarbeiro(id, logado.barbeiroId())
+                : buscarEntidadePorId(id);
+
+        if (!StatusAgendamento.MARCADOS.contains(agendamento.getStatus())) {
+            throw new RegraNegocioException("Este atendimento não tem marcação para desfazer.");
+        }
+        ZoneId fuso = barbeariaProperties.fusoHorario();
+        if (!LocalDate.ofInstant(agendamento.getDataHoraInicio(), fuso).equals(LocalDate.now(fuso))) {
+            throw new RegraNegocioException("Só dá para desfazer no mesmo dia do atendimento.");
+        }
+
+        // Volta para PENDENTE (e não para EM_ANDAMENTO) para não bloquear o cliente
+        // se ele já tiver marcado outro horário nesse meio-tempo
+        mudarStatus(agendamento, StatusAgendamento.PENDENTE);
+        agendamento.setMarcadoEm(null);
+        agendamento.setMarcadoPor(null);
+        return comFaltas(agendamentoRepository.save(agendamento));
+    }
+
+    /** Atendimentos de dias anteriores que ficaram sem marcação (todos os barbeiros). */
+    @Transactional(readOnly = true)
+    public List<AgendamentoResponse> listarPendentesAnteriores() {
+        return comFaltas(agendamentoRepository.buscarPorStatusAntes(StatusAgendamento.PENDENTE, inicioDeHoje()));
+    }
+
+    /** Atendimentos de dias anteriores que ficaram sem marcação (só do barbeiro do login). */
+    @Transactional(readOnly = true)
+    public List<AgendamentoResponse> listarPendentesAnterioresDoBarbeiro(Long barbeiroId) {
+        return comFaltas(agendamentoRepository.buscarPorStatusAntesDoBarbeiro(
+                StatusAgendamento.PENDENTE, inicioDeHoje(), barbeiroId));
     }
 
     /** Arquivo .ics do agendamento (botão "Adicionar à minha agenda"). */
@@ -341,6 +413,39 @@ public class AgendamentoService {
                 a.getBarbeiro().getNome(),
                 a.getBarbeiro().getTelegramChatId(),
                 LocalDateTime.ofInstant(a.getDataHoraInicio(), barbeariaProperties.fusoHorario()));
+    }
+
+    private Instant inicioDeHoje() {
+        ZoneId fuso = barbeariaProperties.fusoHorario();
+        return LocalDate.now(fuso).atStartOfDay(fuso).toInstant();
+    }
+
+    private String horaLocal(Instant instante) {
+        LocalTime hora = LocalTime.ofInstant(instante, barbeariaProperties.fusoHorario());
+        return String.format("%02d:%02d", hora.getHour(), hora.getMinute());
+    }
+
+    private AgendamentoResponse comFaltas(Agendamento agendamento) {
+        return comFaltas(List.of(agendamento)).get(0);
+    }
+
+    /** Converte para resposta com o número de faltas de cada cliente (uma consulta só). */
+    private List<AgendamentoResponse> comFaltas(List<Agendamento> agendamentos) {
+        Set<String> telefones = new HashSet<>();
+        for (Agendamento agendamento : agendamentos) {
+            telefones.add(agendamento.getTelefoneCliente());
+        }
+        Map<String, Integer> faltas = new HashMap<>();
+        if (!telefones.isEmpty()) {
+            for (Object[] linha : agendamentoRepository.contarPorTelefone(StatusAgendamento.NAO_COMPARECEU, telefones)) {
+                faltas.put((String) linha[0], ((Number) linha[1]).intValue());
+            }
+        }
+        List<AgendamentoResponse> respostas = new ArrayList<>();
+        for (Agendamento agendamento : agendamentos) {
+            respostas.add(agendamentoMapper.toResponse(agendamento, faltas.getOrDefault(agendamento.getTelefoneCliente(), 0)));
+        }
+        return respostas;
     }
 
     private void mudarStatus(Agendamento agendamento, StatusAgendamento novo) {

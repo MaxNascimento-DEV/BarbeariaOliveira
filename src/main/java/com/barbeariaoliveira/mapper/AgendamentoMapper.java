@@ -25,6 +25,11 @@ public class AgendamentoMapper {
     }
 
     public AgendamentoResponse toResponse(Agendamento agendamento){
+        return toResponse(agendamento, null);
+    }
+
+    /** Com o número de faltas do cliente (agenda do painel). */
+    public AgendamentoResponse toResponse(Agendamento agendamento, Integer faltasCliente){
         ZoneId fuso = barbeariaProperties.fusoHorario();
         LocalDateTime inicioLocal = LocalDateTime.ofInstant(agendamento.getDataHoraInicio(), fuso);
 
@@ -43,7 +48,9 @@ public class AgendamentoMapper {
                 whatsAppLinkBuilder.linkParaBarbearia(agendamento, inicioLocal),
                 whatsAppLinkBuilder.linkParaCliente(agendamento, inicioLocal),
                 calendarioIcs.caminho(agendamento),
-                calendarioIcs.caminhoLembrete(agendamento)
+                calendarioIcs.caminhoLembrete(agendamento),
+                agendamento.getMarcadoEm() == null ? null : LocalDateTime.ofInstant(agendamento.getMarcadoEm(), fuso),
+                faltasCliente
         );
     }
 }

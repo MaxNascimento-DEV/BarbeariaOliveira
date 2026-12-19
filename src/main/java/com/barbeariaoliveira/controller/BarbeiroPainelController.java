@@ -13,6 +13,7 @@ import com.barbeariaoliveira.dto.AgendamentoResponse;
 import com.barbeariaoliveira.dto.HorarioTrabalhoRequest;
 import com.barbeariaoliveira.dto.HorarioTrabalhoResponse;
 import com.barbeariaoliveira.enums.DiaSemana;
+import com.barbeariaoliveira.enums.StatusAgendamento;
 import com.barbeariaoliveira.security.UsuarioLogado;
 import com.barbeariaoliveira.service.AgendamentoService;
 import com.barbeariaoliveira.service.HorarioTrabalhoService;
@@ -52,6 +53,26 @@ public class BarbeiroPainelController {
     @PatchMapping("/agendamentos/{id}/cancelar")
     public AgendamentoResponse cancelar(@AuthenticationPrincipal UsuarioLogado logado, @PathVariable Long id) {
         return agendamentoService.cancelarDoBarbeiro(id, logado.barbeiroId());
+    }
+
+    @PatchMapping("/agendamentos/{id}/finalizar")
+    public AgendamentoResponse finalizar(@AuthenticationPrincipal UsuarioLogado logado, @PathVariable Long id) {
+        return agendamentoService.marcarResultado(id, StatusAgendamento.CONCLUIDO, logado, true);
+    }
+
+    @PatchMapping("/agendamentos/{id}/nao-compareceu")
+    public AgendamentoResponse naoCompareceu(@AuthenticationPrincipal UsuarioLogado logado, @PathVariable Long id) {
+        return agendamentoService.marcarResultado(id, StatusAgendamento.NAO_COMPARECEU, logado, true);
+    }
+
+    @PatchMapping("/agendamentos/{id}/desfazer-marcacao")
+    public AgendamentoResponse desfazerMarcacao(@AuthenticationPrincipal UsuarioLogado logado, @PathVariable Long id) {
+        return agendamentoService.desfazerMarcacao(id, logado, true);
+    }
+
+    @GetMapping("/agendamentos/pendentes")
+    public List<AgendamentoResponse> listarPendentes(@AuthenticationPrincipal UsuarioLogado logado) {
+        return agendamentoService.listarPendentesAnterioresDoBarbeiro(logado.barbeiroId());
     }
 
     @GetMapping("/agendamentos/novos")

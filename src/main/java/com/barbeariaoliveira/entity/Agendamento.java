@@ -51,6 +51,14 @@ public class Agendamento {
     @Column(name = "status", nullable = false, length = 20)
     private StatusAgendamento status = StatusAgendamento.AGENDADO; 
 
+    // Quando e quem marcou "Finalizar atendimento" ou "Não compareceu"
+    @Column(name = "marcado_em")
+    private Instant marcadoEm;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "marcado_por_id")
+    private Usuario marcadoPor;
+
     @CreationTimestamp
     @Column(name = "criado_em", nullable = false, updatable = false)
     private Instant criadoEm; 

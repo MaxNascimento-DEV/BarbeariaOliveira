@@ -83,6 +83,43 @@ public interface AgendamentoRepository extends JpaRepository<Agendamento, Long> 
       @Query("SELECT COALESCE(MAX(a.id), 0) FROM Agendamento a WHERE a.barbeiro.id = :barbeiroId")
       Long buscarUltimoIdDoBarbeiro(@Param("barbeiroId") Long barbeiroId);
 
+      // Faltas: quantas vezes cada telefone ficou como NAO_COMPARECEU
+      @Query("""
+        SELECT a.telefoneCliente, COUNT(a)
+        FROM Agendamento a
+        WHERE a.status = :status
+          AND a.telefoneCliente IN :telefones
+        GROUP BY a.telefoneCliente
+        """)
+      List<Object[]> contarPorTelefone(@Param("status") StatusAgendamento status,
+                                       @Param("telefones") Collection<String> telefones);
+
+      // Atendimentos de dias anteriores que ninguém marcou (Finalizado / Não compareceu)
+      @Query("""
+        SELECT a
+        FROM Agendamento a
+        JOIN FETCH a.servico
+        JOIN FETCH a.barbeiro
+        WHERE a.status = :status
+          AND a.dataHoraInicio < :antes
+        ORDER BY a.dataHoraInicio
+        """)
+      List<Agendamento> buscarPorStatusAntes(@Param("status") StatusAgendamento status, @Param("antes") Instant antes);
+
+      @Query("""
+        SELECT a
+        FROM Agendamento a
+        JOIN FETCH a.servico
+        JOIN FETCH a.barbeiro
+        WHERE a.status = :status
+          AND a.dataHoraInicio < :antes
+          AND a.barbeiro.id = :barbeiroId
+        ORDER BY a.dataHoraInicio
+        """)
+      List<Agendamento> buscarPorStatusAntesDoBarbeiro(@Param("status") StatusAgendamento status,
+                                                       @Param("antes") Instant antes,
+                                                       @Param("barbeiroId") Long barbeiroId);
+
       List<Agendamento> findByStatusAndDataHoraInicioLessThanEqual(StatusAgendamento status, Instant limite);       
       
       List<Agendamento> findByStatusAndDataHoraFimLessThanEqual(StatusAgendamento status, Instant limite);
